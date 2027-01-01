@@ -1,427 +1,577 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MOTO RUSH | Motorcycle Racing</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOTO RUSH — Open Road</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{
-  background:#080d14;color:white;
-  font-family:Arial,sans-serif;overflow:hidden;
-  user-select:none;touch-action:none
-}
-canvas{display:block;width:100vw;height:100vh}
-#hud{
- position:absolute;top:18px;left:18px;right:18px;
- display:flex;justify-content:space-between;
- pointer-events:none;gap:10px
-}
-.panel{
- background:#07111dcc;border:1px solid #ffffff25;
- padding:12px 17px;border-radius:12px;
- backdrop-filter:blur(8px)
-}
-.panel small{color:#9caebd;font-size:10px;letter-spacing:2px}
-.panel strong{display:block;font-size:23px;margin-top:5px}
-#terrain{color:#63e6be}
-#overlay{
- position:absolute;inset:0;display:flex;
- justify-content:center;align-items:center;
- background:#02070b9c;z-index:5
-}
-.menu{
- width:min(90%,430px);padding:35px 25px;
- background:#101b28ee;border:1px solid #ffffff25;
- border-radius:22px;text-align:center;
- box-shadow:0 20px 80px #0009
-}
-.menu h1{font-size:43px;letter-spacing:3px}
-.menu h1 span{color:#ff783d}
-.menu p{color:#a9b8c5;line-height:1.6;margin:15px 0 25px}
-button{
- border:0;border-radius:10px;padding:14px 25px;
- font-weight:bold;font-size:15px;cursor:pointer
-}
-#start{background:#ff783d;color:white;width:100%}
-#controls{
- position:absolute;bottom:25px;left:0;right:0;
- display:flex;justify-content:space-between;
- padding:0 25px;pointer-events:none
-}
-.control{
- pointer-events:auto;width:68px;height:68px;
- border-radius:50%;background:#102131aa;
- color:white;border:1px solid #ffffff55;
- font-size:25px;touch-action:none
-}
-#hint{
- position:absolute;bottom:15px;left:50%;
- transform:translateX(-50%);font-size:11px;
- color:#ffffffa0;white-space:nowrap
-}
-@media(min-width:800px){
- #controls{display:none}
-}
-@media(max-width:450px){
- .panel{padding:9px 11px}
- .panel strong{font-size:18px}
- .menu h1{font-size:34px}
- #hint{bottom:105px}
+body{background:#101820;color:white;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas#world{display:block;width:100vw;height:100vh}
+.glass{background:#101b28bb;border:1px solid #ffffff25;backdrop-filter:blur(12px);border-radius:12px;padding:11px 15px;box-shadow:0 8px 25px #0004}
+.hud{position:absolute;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
+.label{font-size:9px;letter-spacing:2px;color:#a9bac8}
+.value{font-size:22px;font-weight:800;margin-top:5px}
+#speed{font-size:30px;color:#ffad65}
+#weather{font-size:15px}
+#map{width:130px;height:130px;padding:6px}
+#map canvas{width:100%;height:100%}
+.bottom{position:absolute;bottom:15px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none}
+#controls{position:absolute;bottom:100px;left:0;right:0;display:none;justify-content:space-between;padding:0 20px;pointer-events:none}
+.pad{display:flex;gap:10px;pointer-events:auto}
+.pad button{width:62px;height:62px;border-radius:50%;background:#142536d9;border:1px solid #ffffff50;color:white;font-size:24px;touch-action:none}
+.pad .gas{background:#dc783f}
+#menu{position:absolute;inset:0;background:linear-gradient(140deg,#07111eec,#182c3ae8);display:flex;align-items:center;justify-content:center;z-index:10}
+.card{width:min(90%,440px);padding:35px 26px;text-align:center;background:#101d2bf2;border:1px solid #ffffff25;border-radius:22px;box-shadow:0 25px 90px #0009}
+.card h1{font-size:42px;letter-spacing:3px}
+.card h1 span{color:#ff9453}
+.card p{font-size:14px;color:#aebdca;line-height:1.8;margin:20px 0}
+#start{width:100%;padding:16px;background:linear-gradient(110deg,#e8783f,#ffb36d);border:0;border-radius:9px;font-weight:bold;font-size:15px;cursor:pointer}
+#weatherNote{font-size:11px;color:#b8c5cf;margin-top:15px}
+@media(max-width:700px){
+ #controls{display:flex}
+ #map{width:100px;height:100px}
+ .glass{padding:9px}
+ .value{font-size:16px}
+ #speed{font-size:24px}
+ .bottom{bottom:10px}
+ .card h1{font-size:33px}
 }
 </style>
 </head>
 <body>
 
-<canvas id="game"></canvas>
+<canvas id="world"></canvas>
 
-<div id="hud">
- <div class="panel">
-  <small>SPEED</small>
-  <strong><span id="speed">0</span> <small>KM/H</small></strong>
+<div class="hud">
+ <div class="glass">
+  <div class="label">SPEED</div>
+  <div class="value" id="speed">0 KM/H</div>
  </div>
- <div class="panel" style="text-align:center">
-  <small>TERRAIN</small>
-  <strong id="terrain">DESERT</strong>
+ <div class="glass" id="map">
+  <div class="label" style="text-align:center">ROAD MAP</div>
+  <canvas id="minimap" width="240" height="240"></canvas>
  </div>
- <div class="panel" style="text-align:right">
-  <small>DISTANCE</small>
-  <strong><span id="distance">0</span> M</strong>
+ <div class="glass" style="text-align:right">
+  <div class="label">WEATHER</div>
+  <div class="value" id="weather">☀️ SUNNY</div>
+  <div class="label" id="terrain" style="margin-top:5px">DESERT</div>
  </div>
 </div>
 
-<div id="overlay">
- <div class="menu">
-  <h1>MOTO <span>RUSH</span></h1>
-  <p>Ride through wild landscapes.<br>
-  Master your motorcycle. Avoid obstacles.<br>
-  How far can you go?</p>
-  <button id="start">START YOUR ENGINE →</button>
-  <p style="font-size:11px;margin-bottom:0">
-   PC: A/D or ←/→ to steer · W to accelerate · S to brake
-  </p>
+<div class="bottom">
+ <div class="glass">
+  <div class="label">DISTANCE</div>
+  <div class="value" id="distance">0 M</div>
+ </div>
+ <div class="glass">
+  <div class="label">GEAR</div>
+  <div class="value" id="gear">N</div>
+ </div>
+ <div class="glass">
+  <div class="label">ENGINE</div>
+  <div class="value" id="engine">IDLE</div>
  </div>
 </div>
 
 <div id="controls">
- <button class="control" id="left">←</button>
- <button class="control" id="right">→</button>
+ <div class="pad">
+  <button id="left">←</button>
+  <button id="right">→</button>
+ </div>
+ <div class="pad">
+  <button id="brake">−</button>
+  <button class="gas" id="gas">+</button>
+ </div>
 </div>
-<div id="hint">A / D or ARROW KEYS · W ACCELERATE · S BRAKE</div>
+
+<div id="menu">
+ <div class="card">
+  <h1>MOTO <span>RUSH</span></h1>
+  <p>THE OPEN ROAD AWAITS.<br>
+  Explore winding roads, changing landscapes and unpredictable weather. Feel the freedom of the ride.</p>
+  <button id="start">START YOUR ENGINE →</button>
+  <div id="weatherNote">W / ↑ ACCELERATE · S / ↓ BRAKE<br>A / D OR ← / → STEER</div>
+ </div>
+</div>
 
 <script>
-const canvas=document.getElementById("game");
+const canvas=document.getElementById("world");
 const ctx=canvas.getContext("2d");
+const mini=document.getElementById("minimap");
+const mc=mini.getContext("2d");
 
-let W,H;
+let W,H,DPR;
 function resize(){
- W=canvas.width=innerWidth*devicePixelRatio;
- H=canvas.height=innerHeight*devicePixelRatio;
+ W=innerWidth;H=innerHeight;
+ DPR=Math.min(devicePixelRatio||1,2);
+ canvas.width=W*DPR;
+ canvas.height=H*DPR;
+ ctx.setTransform(DPR,0,0,DPR,0,0);
 }
 addEventListener("resize",resize);
 resize();
 
-let running=false;
-let speed=0;
-let distance=0;
-let player=0;
-let roadTime=0;
-let obstacles=[];
-let spawn=0;
-let crashFlash=0;
-let best=0;
-
-const keys={};
-const terrains=[
- {name:"DESERT",sky:"#ed9860",ground:"#c28b48",road:"#55545a",edge:"#e8bc72",tree:"#94703d"},
- {name:"FOREST",sky:"#83b6c5",ground:"#376d48",road:"#444c49",edge:"#b5c4a1",tree:"#164b31"},
- {name:"MOUNTAINS",sky:"#8db7d6",ground:"#637b8c",road:"#424950",edge:"#d3dce3",tree:"#526875"},
- {name:"SNOW",sky:"#b5d5e9",ground:"#e7eff4",road:"#626e7b",edge:"#ffffff",tree:"#658b9b"}
+const worlds=[
+ {name:"DESERT",sky:"#e5a06b",far:"#d8b48a",ground:"#b9824e",road:"#41454a",edge:"#dfbd89",hill:"#a67a50",tree:"#80613f"},
+ {name:"FOREST",sky:"#88b4b4",far:"#bdcbb0",ground:"#315b3d",road:"#343d3a",edge:"#a8bd9c",hill:"#416d4d",tree:"#17412c"},
+ {name:"MOUNTAINS",sky:"#8bb4d2",far:"#d6e1e9",ground:"#667b83",road:"#39434a",edge:"#b9cbd3",hill:"#5d7d8d",tree:"#42616a"},
+ {name:"SNOW",sky:"#a9cde2",far:"#e9f2f6",ground:"#dce8ed",road:"#56636e",edge:"#f4f8fa",hill:"#b9d0dc",tree:"#557e8a"}
 ];
 
-function terrain(){
- return terrains[Math.floor(distance/700)%terrains.length];
+let distance=0,speed=0,steering=0,offset=0;
+let started=false,last=0,clock=0;
+let weather="SUNNY",weatherTimer=0,weatherLength=40;
+let rain=[],clouds=[],particles=[];
+let wetness=0;
+let cameraShake=0;
+
+const keys={};
+
+function world(){
+ return worlds[Math.floor(distance/2000)%4];
 }
 
-function draw(){
- const t=terrain();
- const horizon=H*.42;
- const roadCenter=W/2+player*W*.17;
- const curve=Math.sin(roadTime*.0006)*W*.06;
+function curve(z){
+ return Math.sin(z*.00055)*.72+
+        Math.sin(z*.0011+2)*.32+
+        Math.sin(z*.00021)*.42;
+}
 
- // Sky
- let sky=ctx.createLinearGradient(0,0,0,horizon);
- sky.addColorStop(0,t.sky);
- sky.addColorStop(1,"#d8c5a0");
- ctx.fillStyle=sky;
- ctx.fillRect(0,0,W,horizon);
+function roadX(z){
+ return curve(z)*W*.29;
+}
 
- // Sun
- ctx.fillStyle="#fff4c5";
- ctx.beginPath();
- ctx.arc(W*.78,H*.15,Math.min(W,H)*.055,0,Math.PI*2);
- ctx.fill();
+function changeWeather(){
+ const options=["SUNNY","CLOUDY","RAINY","FOGGY"];
+ const choices=options.filter(v=>v!==weather);
+ weather=choices[Math.floor(Math.random()*choices.length)];
+ weatherTimer=0;
+ weatherLength=35+Math.random()*40;
+}
 
- // Mountains / distant hills
- ctx.fillStyle=t.ground;
- ctx.beginPath();
- ctx.moveTo(0,horizon);
- for(let x=0;x<=W;x+=W/12){
-  let y=horizon-Math.sin(x*.009+roadTime*.0001)*H*.06;
-  ctx.lineTo(x,y);
- }
- ctx.lineTo(W,horizon);
- ctx.fill();
+function updateWeather(dt){
+ weatherTimer+=dt;
+ if(weatherTimer>=weatherLength)changeWeather();
 
- // Ground
- ctx.fillStyle=t.ground;
- ctx.fillRect(0,horizon,W,H-horizon);
+ let target=weather==="RAINY"?1:0;
+ wetness+=(target-wetness)*Math.min(1,dt*.35);
 
- // Road perspective
- const topWidth=W*.08;
- const bottomWidth=W*.92;
- const topY=horizon;
- const bottomY=H*1.03;
-
- function roadX(y){
-  let p=(y-topY)/(bottomY-topY);
-  return roadCenter+curve*(1-p);
- }
-
- ctx.fillStyle=t.edge;
- ctx.beginPath();
- ctx.moveTo(roadX(topY)-topWidth/2,topY);
- ctx.lineTo(roadX(bottomY)-bottomWidth/2,bottomY);
- ctx.lineTo(roadX(bottomY)+bottomWidth/2,bottomY);
- ctx.lineTo(roadX(topY)+topWidth/2,topY);
- ctx.fill();
-
- ctx.fillStyle=t.road;
- ctx.beginPath();
- ctx.moveTo(roadX(topY)-topWidth/2+5,topY);
- ctx.lineTo(roadX(bottomY)-bottomWidth/2+8,bottomY);
- ctx.lineTo(roadX(bottomY)+bottomWidth/2-8,bottomY);
- ctx.lineTo(roadX(topY)+topWidth/2-5,topY);
- ctx.fill();
-
- // Road markings
- for(let i=0;i<14;i++){
-  let p=(i/14+roadTime*.0005*speed/100)%1;
-  let y=topY+Math.pow(p,1.7)*(bottomY-topY);
-  let x=roadX(y);
-  let size=2+p*10;
-  ctx.fillStyle="#ffffffcc";
-  ctx.fillRect(x-size/2,y,size,Math.max(2,p*22));
- }
-
- // Scenery
- for(let i=0;i<20;i++){
-  let p=(i/20+roadTime*.00012*speed/100)%1;
-  let y=topY+Math.pow(p,1.8)*(H-topY);
-  let scale=.15+p*1.1;
-  let center=roadX(y);
-  let side=i%2===0?-1:1;
-  let x=center+side*(W*.12+p*W*.65);
-  drawTree(x,y,scale,t);
- }
-
- // Obstacles
- obstacles.forEach(o=>{
-  let p=1-o.z;
-  if(p<0||p>1)return;
-  let y=topY+Math.pow(p,1.7)*(H-topY);
-  let x=roadX(y)+o.lane*W*.32*p;
-  let s=8+p*55;
-  ctx.fillStyle="#0005";
-  ctx.beginPath();
-  ctx.ellipse(x,y+s*.4,s*.65,s*.18,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.fillStyle=o.type==="rock"?"#6e6258":"#ff713d";
-  ctx.beginPath();
-  if(o.type==="rock"){
-   ctx.moveTo(x-s*.6,y);
-   ctx.lineTo(x-s*.4,y-s*.7);
-   ctx.lineTo(x+s*.4,y-s*.9);
-   ctx.lineTo(x+s*.7,y);
-  }else{
-   ctx.moveTo(x,y-s);
-   ctx.lineTo(x-s*.55,y+s*.4);
-   ctx.lineTo(x+s*.55,y+s*.4);
+ if(weather==="RAINY"){
+  for(let i=0;i<9;i++){
+   rain.push({
+    x:Math.random()*W,
+    y:-Math.random()*H*.3,
+    length:10+Math.random()*22,
+    speed:450+Math.random()*450
+   });
   }
+ }
+
+ rain.forEach(d=>{
+  d.y+=d.speed*dt;
+  d.x-=110*dt;
+ });
+ rain=rain.filter(d=>d.y<H+30);
+
+ clouds.forEach(c=>{
+  c.x+=c.speed*dt;
+  if(c.x>W+150)c.x=-150;
+ });
+}
+
+function makeClouds(){
+ clouds=[];
+ for(let i=0;i<12;i++){
+  clouds.push({
+   x:Math.random()*W,
+   y:30+Math.random()*H*.25,
+   size:35+Math.random()*60,
+   speed:4+Math.random()*10
+  });
+ }
+}
+makeClouds();
+
+function drawSky(t){
+ let g=ctx.createLinearGradient(0,0,0,H*.5);
+ g.addColorStop(0,t.sky);
+ g.addColorStop(1,t.far);
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H*.5);
+
+ if(weather==="SUNNY"){
+  let sun=ctx.createRadialGradient(W*.78,H*.16,2,W*.78,H*.16,90);
+  sun.addColorStop(0,"#fffbdc");
+  sun.addColorStop(1,"#ffe6a000");
+  ctx.fillStyle=sun;
+  ctx.fillRect(W*.78-100,H*.16-100,200,200);
+ }
+
+ clouds.forEach(c=>{
+  ctx.fillStyle=weather==="RAINY"?"#354451":"#ffffff";
+  ctx.globalAlpha=weather==="RAINY"?.6:.7;
+  ctx.beginPath();
+  ctx.ellipse(c.x,c.y,c.size,c.size*.22,0,0,Math.PI*2);
+  ctx.ellipse(c.x-c.size*.3,c.y-8,c.size*.55,c.size*.22,0,0,Math.PI*2);
+  ctx.ellipse(c.x+c.size*.3,c.y-7,c.size*.6,c.size*.24,0,0,Math.PI*2);
   ctx.fill();
-  ctx.fillStyle="#fff";
-  ctx.fillRect(x-s*.25,y-s*.25,s*.5,s*.12);
+  ctx.globalAlpha=1;
  });
 
- drawBike();
+ if(weather==="CLOUDY"||weather==="RAINY"){
+  ctx.fillStyle="#152b3c";
+  ctx.globalAlpha=weather==="RAINY"?.22:.09;
+  ctx.fillRect(0,0,W,H*.5);
+  ctx.globalAlpha=1;
+ }
 }
 
-function drawTree(x,y,s,t){
- const base=s*28;
- ctx.fillStyle="#60422b";
- ctx.fillRect(x-base*.12,y-base*.5,base*.24,base*.55);
- ctx.fillStyle=t.tree;
- if(terrain().name==="SNOW"){
+function drawHills(t){
+ ctx.fillStyle=t.hill;
+ ctx.beginPath();
+ ctx.moveTo(0,H*.46);
+ for(let x=0;x<=W+20;x+=20){
+  let y=H*.35+
+   Math.sin(x*.008+distance*.00012)*H*.06+
+   Math.sin(x*.018)*H*.025;
+  ctx.lineTo(x,y);
+ }
+ ctx.lineTo(W,H*.5);
+ ctx.lineTo(0,H*.5);
+ ctx.fill();
+}
+
+function projection(z){
+ return Math.pow(Math.max(0,Math.min(1,z/1200)),1.7);
+}
+
+function drawRoad(t){
+ const horizon=H*.43;
+ const bottom=H*1.05;
+ const segments=100;
+ const step=1200/segments;
+
+ for(let i=0;i<segments;i++){
+  let z1=1200-i*step;
+  let z2=z1-step;
+  let p1=projection(z1);
+  let p2=projection(z2);
+  let y1=horizon+p1*(bottom-horizon);
+  let y2=horizon+p2*(bottom-horizon);
+
+  let c1=W/2+roadX(distance+z1)-offset*W*.22;
+  let c2=W/2+roadX(distance+z2)-offset*W*.22;
+  let w1=W*(.035+p1*.44);
+  let w2=W*(.035+p2*.44);
+
+  ctx.fillStyle=t.edge;
   ctx.beginPath();
-  ctx.moveTo(x,y-base*1.6);
-  ctx.lineTo(x-base*.65,y);
-  ctx.lineTo(x+base*.65,y);
+  ctx.moveTo(c1-w1*1.1,y1);
+  ctx.lineTo(c2-w2*1.1,y2);
+  ctx.lineTo(c2+w2*1.1,y2);
+  ctx.lineTo(c1+w1*1.1,y1);
   ctx.fill();
-  ctx.fillStyle="#ffffff";
+
+  ctx.fillStyle=t.road;
   ctx.beginPath();
-  ctx.moveTo(x,y-base*1.6);
-  ctx.lineTo(x-base*.38,y-base*.6);
-  ctx.lineTo(x+base*.38,y-base*.6);
+  ctx.moveTo(c1-w1,y1);
+  ctx.lineTo(c2-w2,y2);
+  ctx.lineTo(c2+w2,y2);
+  ctx.lineTo(c1+w1,y1);
   ctx.fill();
- }else{
+
+  // Centre line
+  if(Math.floor((distance+z2)/75)%2===0){
+   ctx.fillStyle="#fff";
+   ctx.globalAlpha=.8;
+   ctx.fillRect(c2-w2*.012,y2,w2*.024,Math.max(2,(y2-y1)*.5));
+   ctx.globalAlpha=1;
+  }
+
+  // Wet asphalt reflections
+  if(wetness>.02){
+   ctx.fillStyle="#b9dce8";
+   ctx.globalAlpha=wetness*.14;
+   ctx.fillRect(c2-w2*.7,y2,w2*1.4,Math.max(1,(y2-y1)*.35));
+   ctx.globalAlpha=1;
+  }
+
+  ctx.strokeStyle="#fff";
+  ctx.globalAlpha=.7;
+  ctx.lineWidth=1+p2*2;
   ctx.beginPath();
-  ctx.arc(x,y-base*.65,base*.48,0,Math.PI*2);
-  ctx.fill();
+  ctx.moveTo(c1-w1*.96,y1);
+  ctx.lineTo(c2-w2*.96,y2);
+  ctx.moveTo(c1+w1*.96,y1);
+  ctx.lineTo(c2+w2*.96,y2);
+  ctx.stroke();
+  ctx.globalAlpha=1;
+ }
+}
+
+function drawTrees(t){
+ for(let i=0;i<34;i++){
+  let z=(i*95-distance%95+1100)%1100;
+  let p=projection(1200-z);
+  let y=H*.43+p*H*.57;
+  let center=W/2+roadX(distance+z)-offset*W*.22;
+  let side=i%2===0?-1:1;
+  let x=center+side*(W*.12+p*W*.65);
+  let s=6+p*55;
+
+  ctx.fillStyle="#554432";
+  ctx.fillRect(x-s*.1,y-s*.4,s*.2,s*.45);
+
+  if(t.name==="SNOW"){
+   ctx.fillStyle=t.tree;
+   ctx.beginPath();
+   ctx.moveTo(x,y-s*1.5);
+   ctx.lineTo(x-s*.65,y);
+   ctx.lineTo(x+s*.65,y);
+   ctx.fill();
+   ctx.fillStyle="#fff";
+   ctx.beginPath();
+   ctx.moveTo(x,y-s*1.5);
+   ctx.lineTo(x-s*.28,y-s*.65);
+   ctx.lineTo(x+s*.28,y-s*.65);
+   ctx.fill();
+  }else{
+   ctx.fillStyle=t.tree;
+   ctx.beginPath();
+   ctx.arc(x,y-s*.7,s*.55,0,Math.PI*2);
+   ctx.fill();
+  }
  }
 }
 
 function drawBike(){
- let x=W/2+player*W*.19;
- let y=H*.88;
+ let x=W/2-steering*W*.055;
+ let y=H;
+
  ctx.save();
  ctx.translate(x,y);
- ctx.rotate(-player*.18);
+ ctx.rotate(-steering*.09);
 
- // Bike body / tank
- ctx.fillStyle="#171d27";
- ctx.beginPath();
- ctx.moveTo(-W*.06,0);
- ctx.lineTo(-W*.025,-H*.09);
- ctx.lineTo(W*.025,-H*.09);
- ctx.lineTo(W*.06,0);
- ctx.fill();
+ let body=ctx.createLinearGradient(-W*.2,0,W*.2,0);
+ body.addColorStop(0,"#070d13");
+ body.addColorStop(.5,"#293846");
+ body.addColorStop(1,"#080d13");
+ ctx.fillStyle=body;
 
- ctx.fillStyle="#ef623b";
  ctx.beginPath();
- ctx.moveTo(-W*.035,-H*.07);
+ ctx.moveTo(-W*.32,0);
+ ctx.lineTo(-W*.21,-H*.10);
+ ctx.lineTo(-W*.09,-H*.16);
  ctx.lineTo(0,-H*.13);
- ctx.lineTo(W*.035,-H*.07);
- ctx.lineTo(W*.02,-H*.035);
- ctx.lineTo(-W*.02,-H*.035);
+ ctx.lineTo(W*.09,-H*.16);
+ ctx.lineTo(W*.21,-H*.10);
+ ctx.lineTo(W*.32,0);
  ctx.fill();
 
- // Handlebars
- ctx.strokeStyle="#141920";
- ctx.lineWidth=Math.max(6,W*.012);
+ // Tank
+ ctx.fillStyle="#253541";
+ ctx.beginPath();
+ ctx.moveTo(-W*.13,0);
+ ctx.lineTo(-W*.065,-H*.12);
+ ctx.lineTo(W*.065,-H*.12);
+ ctx.lineTo(W*.13,0);
+ ctx.fill();
+
+ ctx.fillStyle="#e47b43";
+ ctx.beginPath();
+ ctx.moveTo(-W*.065,-H*.075);
+ ctx.lineTo(0,-H*.13);
+ ctx.lineTo(W*.065,-H*.075);
+ ctx.lineTo(W*.04,-H*.045);
+ ctx.lineTo(-W*.04,-H*.045);
+ ctx.fill();
+
+ // Handle bars
+ ctx.strokeStyle="#101820";
+ ctx.lineWidth=Math.max(7,W*.014);
  ctx.lineCap="round";
  ctx.beginPath();
- ctx.moveTo(-W*.14,-H*.1);
- ctx.lineTo(-W*.07,-H*.14);
- ctx.lineTo(0,-H*.12);
- ctx.lineTo(W*.07,-H*.14);
- ctx.lineTo(W*.14,-H*.1);
+ ctx.moveTo(-W*.31,-H*.115);
+ ctx.lineTo(-W*.14,-H*.15);
+ ctx.lineTo(0,-H*.125);
+ ctx.lineTo(W*.14,-H*.15);
+ ctx.lineTo(W*.31,-H*.115);
  ctx.stroke();
-
- ctx.fillStyle="#303b46";
- ctx.beginPath();
- ctx.arc(-W*.14,-H*.1,W*.018,0,Math.PI*2);
- ctx.arc(W*.14,-H*.1,W*.018,0,Math.PI*2);
- ctx.fill();
 
  // Mirrors
- ctx.strokeStyle="#111820";
- ctx.lineWidth=5;
+ ctx.strokeStyle="#111a22";
+ ctx.lineWidth=4;
  ctx.beginPath();
- ctx.moveTo(-W*.1,-H*.12);
- ctx.lineTo(-W*.13,-H*.2);
- ctx.moveTo(W*.1,-H*.12);
- ctx.lineTo(W*.13,-H*.2);
+ ctx.moveTo(-W*.24,-H*.14);
+ ctx.lineTo(-W*.26,-H*.22);
+ ctx.moveTo(W*.24,-H*.14);
+ ctx.lineTo(W*.26,-H*.22);
  ctx.stroke();
 
- ctx.fillStyle="#9bb6c8";
+ ctx.fillStyle="#8ba7b9";
  ctx.beginPath();
- ctx.ellipse(-W*.14,-H*.2,W*.023,H*.014,-.3,0,Math.PI*2);
- ctx.ellipse(W*.14,-H*.2,W*.023,H*.014,.3,0,Math.PI*2);
+ ctx.ellipse(-W*.26,-H*.22,W*.03,H*.012,-.2,0,Math.PI*2);
+ ctx.ellipse(W*.26,-H*.22,W*.03,H*.012,.2,0,Math.PI*2);
  ctx.fill();
 
- // Speed light
- ctx.fillStyle="#ffb54a";
+ // Dashboard
+ ctx.fillStyle="#111923";
  ctx.beginPath();
- ctx.arc(0,-H*.055,5,0,Math.PI*2);
+ ctx.roundRect(-W*.075,-H*.19,W*.15,H*.065,8);
  ctx.fill();
+ ctx.fillStyle="#a5edc9";
+ ctx.font="bold 12px Arial";
+ ctx.textAlign="center";
+ ctx.fillText(Math.round(speed),0,-H*.15);
+
+ // Rain visor droplets
+ if(weather==="RAINY"){
+  ctx.fillStyle="#d8e8ef";
+  ctx.globalAlpha=.5;
+  for(let i=0;i<12;i++){
+   let dx=Math.sin(i*13.7+clock)*W*.25;
+   let dy=-H*.32+((i*37+clock*30)%(H*.35));
+   ctx.beginPath();
+   ctx.ellipse(dx,dy,2,5,0,0,Math.PI*2);
+   ctx.fill();
+  }
+  ctx.globalAlpha=1;
+ }
  ctx.restore();
 }
 
-function spawnObstacle(){
- obstacles.push({
-  z:0,
-  lane:(Math.random()-.5)*1.45,
-  type:Math.random()>.5?"rock":"cone"
- });
+function drawWeather(){
+ if(weather==="RAINY"){
+  ctx.strokeStyle="#d7e9f5";
+  ctx.lineWidth=1;
+  ctx.globalAlpha=.55;
+  rain.forEach(d=>{
+   ctx.beginPath();
+   ctx.moveTo(d.x,d.y);
+   ctx.lineTo(d.x-8,d.y+d.length);
+   ctx.stroke();
+  });
+  ctx.globalAlpha=1;
+ }
+
+ if(weather==="FOGGY"){
+  let fog=ctx.createLinearGradient(0,H*.22,0,H);
+  fog.addColorStop(0,"#cbd9db22");
+  fog.addColorStop(.5,"#cbd9db66");
+  fog.addColorStop(1,"#cbd9db22");
+  ctx.fillStyle=fog;
+  ctx.fillRect(0,H*.22,W,H*.78);
+ }
+
+ if(weather==="RAINY"||weather==="CLOUDY"){
+  ctx.fillStyle="#142535";
+  ctx.globalAlpha=weather==="RAINY"?.13:.05;
+  ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=1;
+ }
+}
+
+function drawMap(){
+ mc.clearRect(0,0,240,240);
+ mc.fillStyle="#0d1822";
+ mc.fillRect(0,0,240,240);
+
+ mc.strokeStyle="#8299a9";
+ mc.lineWidth=5;
+ mc.lineCap="round";
+ mc.beginPath();
+
+ for(let i=0;i<=55;i++){
+  let z=i*35;
+  let x=120+(curve(distance+z)-curve(distance))*80;
+  let y=12+i*3.8;
+  if(i===0)mc.moveTo(x,y);
+  else mc.lineTo(x,y);
+ }
+ mc.stroke();
+
+ mc.fillStyle="#ff9b58";
+ mc.shadowColor="#ff9b58";
+ mc.shadowBlur=12;
+ mc.beginPath();
+ mc.arc(120,12,7,0,Math.PI*2);
+ mc.fill();
+ mc.shadowBlur=0;
 }
 
 function update(dt){
- if(!running)return;
- let accel=keys["w"]||keys["ArrowUp"];
- let brake=keys["s"]||keys["ArrowDown"];
+ if(!started)return;
 
- speed+=accel?55*dt:0;
- speed-=brake?100*dt:20*dt;
- speed=Math.max(0,Math.min(220,speed));
+ let gas=keys.w||keys.arrowup;
+ let brake=keys.s||keys.arrowdown;
+ let left=keys.a||keys.arrowleft;
+ let right=keys.d||keys.arrowright;
 
- let steering=0;
- if(keys["a"]||keys["ArrowLeft"])steering-=1;
- if(keys["d"]||keys["ArrowRight"])steering+=1;
+ speed+=gas?65*dt:0;
+ speed-=brake?110*dt:18*dt;
+ speed=Math.max(0,Math.min(240,speed));
 
- player+=steering*dt*(.8+speed/130);
- player=Math.max(-1.8,Math.min(1.8,player));
+ let target=(right?1:0)-(left?1:0);
+ steering+=(target-steering)*Math.min(1,dt*4);
+ offset+=steering*dt*(.7+speed/150);
+ offset=Math.max(-1.5,Math.min(1.5,offset));
 
  distance+=speed*dt/3.6;
- roadTime+=dt*1000;
+ clock+=dt;
+ updateWeather(dt);
 
- spawn-=dt;
- if(spawn<=0&&speed>30){
-  spawnObstacle();
-  spawn=1.2+Math.random()*1.1;
- }
+ document.getElementById("speed").innerHTML=Math.round(speed)+" KM/H";
+ document.getElementById("distance").textContent=
+ distance<1000?Math.floor(distance)+" M":(distance/1000).toFixed(2)+" KM";
+ document.getElementById("gear").textContent=
+ speed<5?"N":Math.min(6,Math.ceil(speed/40));
+ document.getElementById("engine").textContent=speed>0?"RUNNING":"IDLE";
+ document.getElementById("terrain").textContent=world().name;
 
- obstacles.forEach(o=>{
-  o.z+=dt*(speed/190)*.65;
-  if(o.z>.88&&o.z<.98&&Math.abs(player-o.lane)<.24){
-   crash();
-  }
- });
- obstacles=obstacles.filter(o=>o.z<1.1);
-
- document.getElementById("speed").textContent=Math.round(speed);
- document.getElementById("distance").textContent=Math.floor(distance);
- document.getElementById("terrain").textContent=terrain().name;
+ const icons={
+  SUNNY:"☀️ SUNNY",
+  CLOUDY:"☁️ CLOUDY",
+  RAINY:"🌧️ RAINY",
+  FOGGY:"🌫️ FOGGY"
+ };
+ document.getElementById("weather").textContent=icons[weather];
 }
 
-function crash(){
- if(!running)return;
- running=false;
- best=Math.max(best,Math.floor(distance));
- document.querySelector(".menu h1").innerHTML="CRASH <span>!</span>";
- document.querySelector(".menu p").innerHTML=
- "Your ride is over!<br>Distance: "+Math.floor(distance)+" metres<br>Try to beat your record!";
- document.getElementById("start").textContent="RIDE AGAIN →";
- document.getElementById("overlay").style.display="flex";
- speed=0;
+function render(){
+ let t=world();
+ drawSky(t);
+ drawHills(t);
+ ctx.fillStyle=t.ground;
+ ctx.fillRect(0,H*.43,W,H*.57);
+ drawTrees(t);
+ drawRoad(t);
+ drawWeather();
+ drawBike();
+ drawMap();
 }
 
-let last=0;
-function loop(time){
- let dt=Math.min((time-last)/1000,.04);
- last=time;
+function loop(now){
+ let dt=Math.min((now-last)/1000,.04);
+ last=now;
  update(dt);
- draw();
+ render();
  requestAnimationFrame(loop);
 }
 
 function start(){
- speed=0;distance=0;player=0;
- obstacles=[];spawn=1;
- running=true;
- document.getElementById("overlay").style.display="none";
- document.querySelector(".menu h1").innerHTML='MOTO <span>RUSH</span>';
+ distance=0;
+ speed=0;
+ steering=0;
+ offset=0;
+ weather="SUNNY";
+ weatherTimer=0;
+ started=true;
+ document.getElementById("menu").style.display="none";
 }
+
 document.getElementById("start").onclick=start;
 
 addEventListener("keydown",e=>{
@@ -429,18 +579,23 @@ addEventListener("keydown",e=>{
  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
 });
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+addEventListener("blur",()=>Object.keys(keys).forEach(k=>keys[k]=false));
 
-function hold(id,key){
- const b=document.getElementById(id);
- b.addEventListener("pointerdown",e=>{
-  e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId);
+function bind(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+  el.setPointerCapture(e.pointerId);
  });
  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
-  b.addEventListener(ev,()=>keys[key]=false);
+  el.addEventListener(ev,()=>keys[key]=false);
  });
 }
-hold("left","a");
-hold("right","d");
+bind("left","a");
+bind("right","d");
+bind("gas","w");
+bind("brake","s");
 
 requestAnimationFrame(loop);
 </script>
