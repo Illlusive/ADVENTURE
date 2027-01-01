@@ -1,0 +1,448 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOTO RUSH | Motorcycle Racing</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#080d14;color:white;
+  font-family:Arial,sans-serif;overflow:hidden;
+  user-select:none;touch-action:none
+}
+canvas{display:block;width:100vw;height:100vh}
+#hud{
+ position:absolute;top:18px;left:18px;right:18px;
+ display:flex;justify-content:space-between;
+ pointer-events:none;gap:10px
+}
+.panel{
+ background:#07111dcc;border:1px solid #ffffff25;
+ padding:12px 17px;border-radius:12px;
+ backdrop-filter:blur(8px)
+}
+.panel small{color:#9caebd;font-size:10px;letter-spacing:2px}
+.panel strong{display:block;font-size:23px;margin-top:5px}
+#terrain{color:#63e6be}
+#overlay{
+ position:absolute;inset:0;display:flex;
+ justify-content:center;align-items:center;
+ background:#02070b9c;z-index:5
+}
+.menu{
+ width:min(90%,430px);padding:35px 25px;
+ background:#101b28ee;border:1px solid #ffffff25;
+ border-radius:22px;text-align:center;
+ box-shadow:0 20px 80px #0009
+}
+.menu h1{font-size:43px;letter-spacing:3px}
+.menu h1 span{color:#ff783d}
+.menu p{color:#a9b8c5;line-height:1.6;margin:15px 0 25px}
+button{
+ border:0;border-radius:10px;padding:14px 25px;
+ font-weight:bold;font-size:15px;cursor:pointer
+}
+#start{background:#ff783d;color:white;width:100%}
+#controls{
+ position:absolute;bottom:25px;left:0;right:0;
+ display:flex;justify-content:space-between;
+ padding:0 25px;pointer-events:none
+}
+.control{
+ pointer-events:auto;width:68px;height:68px;
+ border-radius:50%;background:#102131aa;
+ color:white;border:1px solid #ffffff55;
+ font-size:25px;touch-action:none
+}
+#hint{
+ position:absolute;bottom:15px;left:50%;
+ transform:translateX(-50%);font-size:11px;
+ color:#ffffffa0;white-space:nowrap
+}
+@media(min-width:800px){
+ #controls{display:none}
+}
+@media(max-width:450px){
+ .panel{padding:9px 11px}
+ .panel strong{font-size:18px}
+ .menu h1{font-size:34px}
+ #hint{bottom:105px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <div class="panel">
+  <small>SPEED</small>
+  <strong><span id="speed">0</span> <small>KM/H</small></strong>
+ </div>
+ <div class="panel" style="text-align:center">
+  <small>TERRAIN</small>
+  <strong id="terrain">DESERT</strong>
+ </div>
+ <div class="panel" style="text-align:right">
+  <small>DISTANCE</small>
+  <strong><span id="distance">0</span> M</strong>
+ </div>
+</div>
+
+<div id="overlay">
+ <div class="menu">
+  <h1>MOTO <span>RUSH</span></h1>
+  <p>Ride through wild landscapes.<br>
+  Master your motorcycle. Avoid obstacles.<br>
+  How far can you go?</p>
+  <button id="start">START YOUR ENGINE →</button>
+  <p style="font-size:11px;margin-bottom:0">
+   PC: A/D or ←/→ to steer · W to accelerate · S to brake
+  </p>
+ </div>
+</div>
+
+<div id="controls">
+ <button class="control" id="left">←</button>
+ <button class="control" id="right">→</button>
+</div>
+<div id="hint">A / D or ARROW KEYS · W ACCELERATE · S BRAKE</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let W,H;
+function resize(){
+ W=canvas.width=innerWidth*devicePixelRatio;
+ H=canvas.height=innerHeight*devicePixelRatio;
+}
+addEventListener("resize",resize);
+resize();
+
+let running=false;
+let speed=0;
+let distance=0;
+let player=0;
+let roadTime=0;
+let obstacles=[];
+let spawn=0;
+let crashFlash=0;
+let best=0;
+
+const keys={};
+const terrains=[
+ {name:"DESERT",sky:"#ed9860",ground:"#c28b48",road:"#55545a",edge:"#e8bc72",tree:"#94703d"},
+ {name:"FOREST",sky:"#83b6c5",ground:"#376d48",road:"#444c49",edge:"#b5c4a1",tree:"#164b31"},
+ {name:"MOUNTAINS",sky:"#8db7d6",ground:"#637b8c",road:"#424950",edge:"#d3dce3",tree:"#526875"},
+ {name:"SNOW",sky:"#b5d5e9",ground:"#e7eff4",road:"#626e7b",edge:"#ffffff",tree:"#658b9b"}
+];
+
+function terrain(){
+ return terrains[Math.floor(distance/700)%terrains.length];
+}
+
+function draw(){
+ const t=terrain();
+ const horizon=H*.42;
+ const roadCenter=W/2+player*W*.17;
+ const curve=Math.sin(roadTime*.0006)*W*.06;
+
+ // Sky
+ let sky=ctx.createLinearGradient(0,0,0,horizon);
+ sky.addColorStop(0,t.sky);
+ sky.addColorStop(1,"#d8c5a0");
+ ctx.fillStyle=sky;
+ ctx.fillRect(0,0,W,horizon);
+
+ // Sun
+ ctx.fillStyle="#fff4c5";
+ ctx.beginPath();
+ ctx.arc(W*.78,H*.15,Math.min(W,H)*.055,0,Math.PI*2);
+ ctx.fill();
+
+ // Mountains / distant hills
+ ctx.fillStyle=t.ground;
+ ctx.beginPath();
+ ctx.moveTo(0,horizon);
+ for(let x=0;x<=W;x+=W/12){
+  let y=horizon-Math.sin(x*.009+roadTime*.0001)*H*.06;
+  ctx.lineTo(x,y);
+ }
+ ctx.lineTo(W,horizon);
+ ctx.fill();
+
+ // Ground
+ ctx.fillStyle=t.ground;
+ ctx.fillRect(0,horizon,W,H-horizon);
+
+ // Road perspective
+ const topWidth=W*.08;
+ const bottomWidth=W*.92;
+ const topY=horizon;
+ const bottomY=H*1.03;
+
+ function roadX(y){
+  let p=(y-topY)/(bottomY-topY);
+  return roadCenter+curve*(1-p);
+ }
+
+ ctx.fillStyle=t.edge;
+ ctx.beginPath();
+ ctx.moveTo(roadX(topY)-topWidth/2,topY);
+ ctx.lineTo(roadX(bottomY)-bottomWidth/2,bottomY);
+ ctx.lineTo(roadX(bottomY)+bottomWidth/2,bottomY);
+ ctx.lineTo(roadX(topY)+topWidth/2,topY);
+ ctx.fill();
+
+ ctx.fillStyle=t.road;
+ ctx.beginPath();
+ ctx.moveTo(roadX(topY)-topWidth/2+5,topY);
+ ctx.lineTo(roadX(bottomY)-bottomWidth/2+8,bottomY);
+ ctx.lineTo(roadX(bottomY)+bottomWidth/2-8,bottomY);
+ ctx.lineTo(roadX(topY)+topWidth/2-5,topY);
+ ctx.fill();
+
+ // Road markings
+ for(let i=0;i<14;i++){
+  let p=(i/14+roadTime*.0005*speed/100)%1;
+  let y=topY+Math.pow(p,1.7)*(bottomY-topY);
+  let x=roadX(y);
+  let size=2+p*10;
+  ctx.fillStyle="#ffffffcc";
+  ctx.fillRect(x-size/2,y,size,Math.max(2,p*22));
+ }
+
+ // Scenery
+ for(let i=0;i<20;i++){
+  let p=(i/20+roadTime*.00012*speed/100)%1;
+  let y=topY+Math.pow(p,1.8)*(H-topY);
+  let scale=.15+p*1.1;
+  let center=roadX(y);
+  let side=i%2===0?-1:1;
+  let x=center+side*(W*.12+p*W*.65);
+  drawTree(x,y,scale,t);
+ }
+
+ // Obstacles
+ obstacles.forEach(o=>{
+  let p=1-o.z;
+  if(p<0||p>1)return;
+  let y=topY+Math.pow(p,1.7)*(H-topY);
+  let x=roadX(y)+o.lane*W*.32*p;
+  let s=8+p*55;
+  ctx.fillStyle="#0005";
+  ctx.beginPath();
+  ctx.ellipse(x,y+s*.4,s*.65,s*.18,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle=o.type==="rock"?"#6e6258":"#ff713d";
+  ctx.beginPath();
+  if(o.type==="rock"){
+   ctx.moveTo(x-s*.6,y);
+   ctx.lineTo(x-s*.4,y-s*.7);
+   ctx.lineTo(x+s*.4,y-s*.9);
+   ctx.lineTo(x+s*.7,y);
+  }else{
+   ctx.moveTo(x,y-s);
+   ctx.lineTo(x-s*.55,y+s*.4);
+   ctx.lineTo(x+s*.55,y+s*.4);
+  }
+  ctx.fill();
+  ctx.fillStyle="#fff";
+  ctx.fillRect(x-s*.25,y-s*.25,s*.5,s*.12);
+ });
+
+ drawBike();
+}
+
+function drawTree(x,y,s,t){
+ const base=s*28;
+ ctx.fillStyle="#60422b";
+ ctx.fillRect(x-base*.12,y-base*.5,base*.24,base*.55);
+ ctx.fillStyle=t.tree;
+ if(terrain().name==="SNOW"){
+  ctx.beginPath();
+  ctx.moveTo(x,y-base*1.6);
+  ctx.lineTo(x-base*.65,y);
+  ctx.lineTo(x+base*.65,y);
+  ctx.fill();
+  ctx.fillStyle="#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(x,y-base*1.6);
+  ctx.lineTo(x-base*.38,y-base*.6);
+  ctx.lineTo(x+base*.38,y-base*.6);
+  ctx.fill();
+ }else{
+  ctx.beginPath();
+  ctx.arc(x,y-base*.65,base*.48,0,Math.PI*2);
+  ctx.fill();
+ }
+}
+
+function drawBike(){
+ let x=W/2+player*W*.19;
+ let y=H*.88;
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.rotate(-player*.18);
+
+ // Bike body / tank
+ ctx.fillStyle="#171d27";
+ ctx.beginPath();
+ ctx.moveTo(-W*.06,0);
+ ctx.lineTo(-W*.025,-H*.09);
+ ctx.lineTo(W*.025,-H*.09);
+ ctx.lineTo(W*.06,0);
+ ctx.fill();
+
+ ctx.fillStyle="#ef623b";
+ ctx.beginPath();
+ ctx.moveTo(-W*.035,-H*.07);
+ ctx.lineTo(0,-H*.13);
+ ctx.lineTo(W*.035,-H*.07);
+ ctx.lineTo(W*.02,-H*.035);
+ ctx.lineTo(-W*.02,-H*.035);
+ ctx.fill();
+
+ // Handlebars
+ ctx.strokeStyle="#141920";
+ ctx.lineWidth=Math.max(6,W*.012);
+ ctx.lineCap="round";
+ ctx.beginPath();
+ ctx.moveTo(-W*.14,-H*.1);
+ ctx.lineTo(-W*.07,-H*.14);
+ ctx.lineTo(0,-H*.12);
+ ctx.lineTo(W*.07,-H*.14);
+ ctx.lineTo(W*.14,-H*.1);
+ ctx.stroke();
+
+ ctx.fillStyle="#303b46";
+ ctx.beginPath();
+ ctx.arc(-W*.14,-H*.1,W*.018,0,Math.PI*2);
+ ctx.arc(W*.14,-H*.1,W*.018,0,Math.PI*2);
+ ctx.fill();
+
+ // Mirrors
+ ctx.strokeStyle="#111820";
+ ctx.lineWidth=5;
+ ctx.beginPath();
+ ctx.moveTo(-W*.1,-H*.12);
+ ctx.lineTo(-W*.13,-H*.2);
+ ctx.moveTo(W*.1,-H*.12);
+ ctx.lineTo(W*.13,-H*.2);
+ ctx.stroke();
+
+ ctx.fillStyle="#9bb6c8";
+ ctx.beginPath();
+ ctx.ellipse(-W*.14,-H*.2,W*.023,H*.014,-.3,0,Math.PI*2);
+ ctx.ellipse(W*.14,-H*.2,W*.023,H*.014,.3,0,Math.PI*2);
+ ctx.fill();
+
+ // Speed light
+ ctx.fillStyle="#ffb54a";
+ ctx.beginPath();
+ ctx.arc(0,-H*.055,5,0,Math.PI*2);
+ ctx.fill();
+ ctx.restore();
+}
+
+function spawnObstacle(){
+ obstacles.push({
+  z:0,
+  lane:(Math.random()-.5)*1.45,
+  type:Math.random()>.5?"rock":"cone"
+ });
+}
+
+function update(dt){
+ if(!running)return;
+ let accel=keys["w"]||keys["ArrowUp"];
+ let brake=keys["s"]||keys["ArrowDown"];
+
+ speed+=accel?55*dt:0;
+ speed-=brake?100*dt:20*dt;
+ speed=Math.max(0,Math.min(220,speed));
+
+ let steering=0;
+ if(keys["a"]||keys["ArrowLeft"])steering-=1;
+ if(keys["d"]||keys["ArrowRight"])steering+=1;
+
+ player+=steering*dt*(.8+speed/130);
+ player=Math.max(-1.8,Math.min(1.8,player));
+
+ distance+=speed*dt/3.6;
+ roadTime+=dt*1000;
+
+ spawn-=dt;
+ if(spawn<=0&&speed>30){
+  spawnObstacle();
+  spawn=1.2+Math.random()*1.1;
+ }
+
+ obstacles.forEach(o=>{
+  o.z+=dt*(speed/190)*.65;
+  if(o.z>.88&&o.z<.98&&Math.abs(player-o.lane)<.24){
+   crash();
+  }
+ });
+ obstacles=obstacles.filter(o=>o.z<1.1);
+
+ document.getElementById("speed").textContent=Math.round(speed);
+ document.getElementById("distance").textContent=Math.floor(distance);
+ document.getElementById("terrain").textContent=terrain().name;
+}
+
+function crash(){
+ if(!running)return;
+ running=false;
+ best=Math.max(best,Math.floor(distance));
+ document.querySelector(".menu h1").innerHTML="CRASH <span>!</span>";
+ document.querySelector(".menu p").innerHTML=
+ "Your ride is over!<br>Distance: "+Math.floor(distance)+" metres<br>Try to beat your record!";
+ document.getElementById("start").textContent="RIDE AGAIN →";
+ document.getElementById("overlay").style.display="flex";
+ speed=0;
+}
+
+let last=0;
+function loop(time){
+ let dt=Math.min((time-last)/1000,.04);
+ last=time;
+ update(dt);
+ draw();
+ requestAnimationFrame(loop);
+}
+
+function start(){
+ speed=0;distance=0;player=0;
+ obstacles=[];spawn=1;
+ running=true;
+ document.getElementById("overlay").style.display="none";
+ document.querySelector(".menu h1").innerHTML='MOTO <span>RUSH</span>';
+}
+document.getElementById("start").onclick=start;
+
+addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+function hold(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId);
+ });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
+  b.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+hold("left","a");
+hold("right","d");
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
